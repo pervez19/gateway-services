@@ -49,13 +49,8 @@ import static org.mockito.Mockito.when;
         "spring.data.redis.port=6379",
         "spring.cloud.loadbalancer.cache.enabled=false",
         "spring.cloud.gateway.httpclient.connect-timeout=1000",
-        "applications.jwtConfig.prefix=Bearer",
-        // same CORS settings as config-server's gateway-services.yml
-        "spring.cloud.gateway.globalcors.cors-configurations.[/**].allowed-origin-patterns=http://localhost:[*],http://127.0.0.1:[*]",
-        "spring.cloud.gateway.globalcors.cors-configurations.[/**].allowed-methods=GET,POST,PUT,PATCH,DELETE,OPTIONS",
-        "spring.cloud.gateway.globalcors.cors-configurations.[/**].allowed-headers=*",
-        "spring.cloud.gateway.globalcors.cors-configurations.[/**].allow-credentials=true",
-        "spring.cloud.gateway.globalcors.cors-configurations.[/**].max-age=3600"
+        "applications.jwtConfig.prefix=Bearer"
+        // CORS: no properties needed, CorsConfig's defaults are tested as-is
 })
 class GatewayServicesApplicationTests {
 
@@ -142,6 +137,16 @@ class GatewayServicesApplicationTests {
     void redisDownDoesNotBlockRequests() {
         when(revocations.increment(startsWith("rate:"))).thenThrow(new RuntimeException("Redis down"));
         client.get().uri("/api/v1/auth/signin").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange().expectStatus().isOk();
+    }
+
+    @Test
+    void spoofedForwardedForDoesNotChangeTheRateLimitedIp() {
+        // trustedProxyCount defaults to 0: the client-written X-Forwarded-For must be ignored.
+        when(revocations.increment(startsWith("rate:all:6.6.6.6:"))).thenReturn(101L);
+        client.get().uri("/api/v1/users/me").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .header("X-Forwarded-For", "6.6.6.6")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("alice@example.com"))
                 .exchange().expectStatus().isOk();
     }
 
