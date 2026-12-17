@@ -13,7 +13,9 @@ public class RouterValidator {
     public static final List<String> openApiEndpoints = List.of(
             "/api/v1/auth/signin",
             "/api/v1/auth/signup",
-            "/api/v1/auth/refresh-token" // access token may be expired; the refresh token is checked by auth service
+            "/api/v1/auth/refresh-token", // access token may be expired; the refresh token is checked by auth service
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/forgot-password/confirm"
     );
 
     // Exact match: 'contains' let /api/v1/users/api/v1/auth/signin skip JWT validation.

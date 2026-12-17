@@ -44,7 +44,7 @@ public class ApiKeyFilter implements GlobalFilter, Ordered {
     @Override
     public int getOrder() {
         // Must run before load balancing/routing; LOWEST_PRECEDENCE tied with NettyRoutingFilter (the proxy call).
-        return Ordered.HIGHEST_PRECEDENCE;
+        return Ordered.HIGHEST_PRECEDENCE + 1; // right after RateLimitFilter
     }
 
     private boolean isAuthorized(String routeId, String apikey) {

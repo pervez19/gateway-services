@@ -33,6 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -96,6 +98,7 @@ class GatewayServicesApplicationTests {
         when(redis.hashValues(any())).thenReturn(List.of());
         when(stringRedis.opsForValue()).thenReturn(revocations);
         when(revocations.multiGet(anyList())).thenReturn(Arrays.asList(null, null));
+        when(revocations.increment(anyString())).thenReturn(1L); // rate-limit counter: first request of the window
         when(redis.hashGet(eq(AppConstant.RECORD_KEY), eq(API_KEY)))
                 .thenReturn(Map.of("key", API_KEY, "services", List.of(AppConstant.AUTHENTICATION_SERVICE_KEY)));
     }
@@ -104,6 +107,42 @@ class GatewayServicesApplicationTests {
     static void stop() {
         auth1.stop(0);
         auth2.stop(0);
+    }
+
+    @Test
+    void signInOverTheAuthLimitGets429WithRetryAfter() {
+        when(revocations.increment(startsWith("rate:/api/v1/auth/signin:"))).thenReturn(11L); // auth limit is 10/min
+        client.get().uri("/api/v1/auth/signin").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange()
+                .expectStatus().isEqualTo(429)
+                .expectHeader().exists("Retry-After");
+        assertThat(hits.values().stream().mapToInt(AtomicInteger::get).sum()).isZero(); // never reached a service
+    }
+
+    @Test
+    void resetPasswordNeedsASignedInUserButForgotPasswordDoesNot() {
+        client.post().uri("/api/v1/auth/reset-password").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange().expectStatus().isUnauthorized();
+        // public: no token asked (POST is not retried, so it may land on the dead test instance -> 503, never 401)
+        client.post().uri("/api/v1/auth/forgot-password").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange().expectStatus().value(status -> assertThat(status).isNotEqualTo(401));
+        client.post().uri("/api/v1/auth/forgot-password/confirm").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange().expectStatus().value(status -> assertThat(status).isNotEqualTo(401));
+    }
+
+    @Test
+    void anyEndpointOverTheGeneralLimitGets429() {
+        when(revocations.increment(startsWith("rate:all:"))).thenReturn(101L); // general limit is 100/min
+        client.get().uri("/api/v1/users/me").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange()
+                .expectStatus().isEqualTo(429);
+    }
+
+    @Test
+    void redisDownDoesNotBlockRequests() {
+        when(revocations.increment(startsWith("rate:"))).thenThrow(new RuntimeException("Redis down"));
+        client.get().uri("/api/v1/auth/signin").header(AppConstant.GATEWAY_KEY, API_KEY)
+                .exchange().expectStatus().isOk();
     }
 
     @Test
