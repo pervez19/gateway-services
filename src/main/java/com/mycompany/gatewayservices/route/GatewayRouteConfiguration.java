@@ -29,6 +29,11 @@ public class GatewayRouteConfiguration {
                         r -> r.path("/api/v1/products/**")
                                 .filters(f -> f.filter(filter).removeRequestHeader(HttpHeaders.ORIGIN).retry(2))
                                 .uri("lb://product-services"))
+                .route(AppConstant.PARTNER_ORGANIZATION_SERVICE_KEY,
+                        r -> r.path("/api/v1/partners/**", "/api/v1/projects/**", "/api/v1/partner-projects/**",
+                                        "/api/v1/partner-dashboard/**", "/api/v1/audit-logs/**")
+                                .filters(f -> f.filter(filter).removeRequestHeader(HttpHeaders.ORIGIN).retry(2))
+                                .uri("lb://partner-organization-services"))
                 .build();
     }
 }

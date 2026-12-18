@@ -22,19 +22,16 @@ public class GatewayServicesApplication {
     }
 
 
-	//set Api key in redis like
-	//	apiKeys = {
-	//			"343C-ED0B-4137-B27E" : "EE44BAD9-A3DA-46FA-B4E0-7DE7C2681ABF",
-	//			"FA48-EF0C-427E-8CCF" : "424C481A-DA17-4908-85B1-6740E7808B0D"
-	//			}
+	// Redis hash "apiKeys": api key -> { key, services: [route ids this key may call] }
     @PostConstruct
     public void initData() {
         List<ApiKey> apiKeys = new ArrayList<>();
-        apiKeys.add(new ApiKey("343C-ED0B-4137-B27E", List.of(AppConstant.AUTHENTICATION_SERVICE_KEY)));
+        // The web frontend uses this one key for authentication-services and partner-organization-service.
+        apiKeys.add(new ApiKey("343C-ED0B-4137-B27E",
+                List.of(AppConstant.AUTHENTICATION_SERVICE_KEY, AppConstant.PARTNER_ORGANIZATION_SERVICE_KEY)));
         apiKeys.add(new ApiKey("FA48-EF0C-427E-8CCF", List.of(AppConstant.PRODUCT_SERVICE_KEY)));
-        List<Object> list = redisHashComponent.hashValues(AppConstant.RECORD_KEY);
-        if (list.isEmpty()) {
-            apiKeys.forEach(k -> redisHashComponent.hashSet(AppConstant.RECORD_KEY, k.getKey(), k));
-        }
+        // The two default (development) keys are rewritten at every start, so a service added to a list above
+        // reaches an existing Redis too. Other keys in the hash are left alone.
+        apiKeys.forEach(k -> redisHashComponent.hashSet(AppConstant.RECORD_KEY, k.getKey(), k));
     }
 }

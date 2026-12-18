@@ -125,6 +125,7 @@ Defined in [GatewayRouteConfiguration.java](src/main/java/com/mycompany/gateways
 |---|---|---|
 | `EE44BAD9-A3DA-46FA-B4E0-7DE7C2681ABF` (`AUTHENTICATION_SERVICE_KEY`) | `/api/v1/auth/**`, `/api/v1/users/**`, `/api/v1/roles/**`, `/api/v1/permissions/**`, `/api/v1/account-details/**` | `lb://authentication-services` |
 | `424C481A-DA17-4908-85B1-6740E7808B0D` (`PRODUCT_SERVICE_KEY`) | `/api/v1/products/**` | `lb://product-services` |
+| `7B1E5C2A-3F94-4D6B-9A0E-52C8D1F6A3B7` (`PARTNER_ORGANIZATION_SERVICE_KEY`) | `/api/v1/partners/**`, `/api/v1/projects/**`, `/api/v1/partner-projects/**`, `/api/v1/partner-dashboard/**`, `/api/v1/audit-logs/**` | `lb://partner-organization-services` |
 
 - `lb://` means "ask Eureka where this service runs, then load-balance".
 - The **route id is also the name used by the API key check**: an API key lists the route ids it may call.
@@ -214,11 +215,11 @@ The API key identifies the **client application** (your web app, mobile app...),
 
 Keys created at startup by
 [GatewayServicesApplication.java](src/main/java/com/mycompany/gatewayservices/GatewayServicesApplication.java)
-(only if the `apiKeys` hash is empty):
+(these two default keys are rewritten at every start; other keys in the hash are left alone):
 
 | API key | Allowed services |
 |---|---|
-| `343C-ED0B-4137-B27E` | authentication-services (`/auth`, `/users`, `/roles`, `/permissions`, `/account-details`) |
+| `343C-ED0B-4137-B27E` | authentication-services (`/auth`, `/users`, `/roles`, `/permissions`, `/account-details`) and partner-organization-service (`/partners`, `/projects`, `/partner-projects`, `/partner-dashboard`, `/audit-logs`) — used by the web frontend |
 | `FA48-EF0C-427E-8CCF` | product-services (`/products`) |
 
 > Each key allows **one** service, so a client calling both services must send the matching key for each call.
